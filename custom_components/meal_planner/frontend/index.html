@@ -403,6 +403,29 @@
     }
     .sort-btn:hover { color: var(--mp-text); }
 
+    /* Recipes */
+    .recipe-row { border: 1px solid transparent; transition: border-color 0.12s; }
+    .recipe-row:hover { border-color: var(--mp-text-muted); }
+    .recipe-ingredients { list-style: none; margin: 0; padding: 0; }
+    .recipe-ingredients li {
+      position: relative;
+      padding: 0.2rem 0 0.2rem 1rem;
+      font-size: 0.875rem;
+      color: var(--mp-text);
+      border-bottom: 1px solid color-mix(in srgb, var(--mp-border) 50%, transparent);
+    }
+    .recipe-ingredients li::before {
+      content: "•";
+      position: absolute; left: 0.2rem;
+      color: var(--mp-text-muted);
+    }
+    .recipe-text {
+      white-space: pre-wrap;
+      font-size: 0.875rem;
+      line-height: 1.55;
+      color: var(--mp-text);
+    }
+
     /* Fold-out heading (suggestions) */
     .section-toggle {
       display: flex;
@@ -816,6 +839,109 @@
   </div>
 
   <!-- ================================================================
+       RECIPE MODAL — read view and editor for a dish's recipe
+  ================================================================ -->
+  <div
+    class="modal-overlay"
+    x-show="showRecipe"
+    x-transition
+    style="z-index:60"
+    @click.self="recipeMode === 'view' && closeRecipe()"
+  >
+    <div class="modal" style="max-width:600px" x-ref="recipeModal">
+      <div class="flex items-start justify-between mb-3">
+        <div class="min-w-0">
+          <h2 class="text-lg font-bold text-white leading-tight truncate" x-text="recipeDish?.name"></h2>
+          <p class="text-gray-500 text-xs mt-0.5" x-text="recipeMode === 'edit' ? S.recipeEditTitle : S.recipeTitle"></p>
+        </div>
+        <button class="text-gray-500 hover:text-white text-2xl leading-none ml-3 shrink-0" @click="requestCloseRecipe()">×</button>
+      </div>
+
+      <!-- Read view -->
+      <template x-if="recipeMode === 'view' && recipeDish">
+        <div>
+          <img
+            x-show="recipeDish.image"
+            :src="imageUrl(recipeDish)"
+            class="w-full h-40 object-cover rounded-xl mb-3"
+            alt=""
+          />
+          <template x-if="(recipeDish.ingredients || []).length">
+            <div class="mb-3">
+              <p class="section-label" x-text="S.ingredients"></p>
+              <ul class="recipe-ingredients">
+                <template x-for="(item, i) in recipeDish.ingredients" :key="i">
+                  <li x-text="item"></li>
+                </template>
+              </ul>
+            </div>
+          </template>
+          <template x-if="(recipeDish.recipe || '').trim()">
+            <div class="mb-3">
+              <p class="section-label" x-text="S.preparation"></p>
+              <p class="recipe-text" x-text="recipeDish.recipe"></p>
+            </div>
+          </template>
+          <div class="flex gap-2">
+            <button class="btn btn-primary flex-1" @click="editRecipe()" x-text="S.recipeEdit"></button>
+            <button class="btn btn-neutral" @click="closeRecipe()" x-text="S.close"></button>
+          </div>
+        </div>
+      </template>
+
+      <!-- Editor: one line per ingredient, free text below -->
+      <template x-if="recipeMode === 'edit'">
+        <div>
+          <p class="section-label" x-text="S.ingredients"></p>
+          <div class="space-y-1.5 mb-2">
+            <template x-for="(row, i) in recipeDraft.ingredients" :key="row.id">
+              <div class="flex items-center gap-2">
+                <span class="text-gray-500 text-xs w-5 text-right shrink-0" x-text="(i + 1) + '.'"></span>
+                <input
+                  type="text"
+                  x-model="row.text"
+                  :data-ing="row.id"
+                  x-effect="recipeFocus.id === row.id && focusRow($el, recipeFocus)"
+                  maxlength="200"
+                  :placeholder="i === 0 ? S.ingredientPlaceholder : ''"
+                  class="flex-1 min-w-0 bg-gray-800 border border-gray-600 rounded-lg px-3 py-1.5 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 text-sm"
+                  @keydown.enter.prevent="addIngredient(i + 1)"
+                  @keydown.backspace="onIngredientBackspace($event, i)"
+                />
+                <button
+                  class="text-gray-600 hover:text-red-400 transition-colors text-base shrink-0 px-1"
+                  @click="removeIngredient(i)"
+                  :title="S.removeIngredient"
+                >✕</button>
+              </div>
+            </template>
+          </div>
+          <button class="btn btn-neutral text-xs mb-4" @click="addIngredient()">＋ <span x-text="S.addIngredient"></span></button>
+
+          <p class="section-label" x-text="S.preparation"></p>
+          <textarea
+            x-model="recipeDraft.recipe"
+            rows="8"
+            maxlength="20000"
+            :placeholder="S.preparationPlaceholder"
+            class="w-full bg-gray-800 border border-gray-600 rounded-xl px-3 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 text-sm resize-y mb-3"
+          ></textarea>
+
+          <div class="flex gap-2">
+            <button
+              class="btn btn-primary flex-1"
+              @click="saveRecipe()"
+              :disabled="recipeBusy"
+              x-text="recipeBusy ? S.cropSaving : S.save"
+            ></button>
+            <button class="btn btn-neutral" @click="requestCloseRecipe()" x-text="S.cancel"></button>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <!-- ================================================================
        PHOTO CROP MODAL
   ================================================================ -->
   <div class="modal-overlay" x-show="showCropper" x-transition style="z-index:70">
@@ -873,13 +999,19 @@
         <button class="text-gray-500 hover:text-white text-2xl leading-none" @click="showDishManager = false">×</button>
       </div>
 
-      <!-- Tab switcher -->
-      <div class="flex gap-1 mb-4 bg-gray-900 rounded-xl p-1">
+      <!-- Tab switcher: 2 × 2 on phones, one row from tablet width up -->
+      <div class="grid grid-cols-2 sm:flex gap-1 mb-4 bg-gray-900 rounded-xl p-1">
         <button
           class="flex-1 py-1.5 rounded-lg text-sm font-semibold transition-colors"
           :class="dishManagerTab === 'list' ? 'bg-gray-700 text-white' : 'text-gray-500 hover:text-gray-300'"
           @click="dishManagerTab = 'list'"
           x-text="S.tabList"
+        ></button>
+        <button
+          class="flex-1 py-1.5 rounded-lg text-sm font-semibold transition-colors"
+          :class="dishManagerTab === 'recipes' ? 'bg-gray-700 text-white' : 'text-gray-500 hover:text-gray-300'"
+          @click="dishManagerTab = 'recipes'"
+          x-text="S.tabRecipes"
         ></button>
         <button
           class="flex-1 py-1.5 rounded-lg text-sm font-semibold transition-colors"
@@ -998,6 +1130,13 @@
                 </template>
                 <template x-if="editingDishId !== dish.id">
                   <div class="flex items-center gap-3 shrink-0">
+                    <!-- Recipe: full colour once the dish has one -->
+                    <button
+                      class="text-sm transition"
+                      :class="hasRecipe(dish) ? '' : 'opacity-40 grayscale hover:opacity-80'"
+                      @click="openRecipe(dish, 'edit')"
+                      :title="hasRecipe(dish) ? S.recipeButtonEdit : S.recipeButtonAdd"
+                    >📖</button>
                     <button
                       class="text-gray-600 hover:text-gray-300 transition-colors text-sm"
                       @click="startRenameDish(dish)"
@@ -1031,6 +1170,33 @@
               <p class="text-gray-500 italic text-sm text-center py-6" x-text="S.noSearchResults"></p>
             </template>
           </div>
+        </div>
+      </template>
+
+      <!-- ── Tab: Recipes (dishes that have one) ── -->
+      <template x-if="dishManagerTab === 'recipes'">
+        <div class="max-h-[55vh] overflow-y-auto space-y-1 pr-1">
+          <template x-for="dish in recipeDishes()" :key="dish.id">
+            <button
+              type="button"
+              class="recipe-row w-full flex items-center gap-3 bg-gray-800 rounded-xl px-3 py-2.5 text-left"
+              @click="openRecipe(dish, 'view')"
+            >
+              <div
+                class="dish-thumb"
+                style="cursor:inherit"
+                :style="dish.image ? `background-image:url('${imageUrl(dish)}')` : ''"
+              ><span x-show="!dish.image">📖</span></div>
+              <div class="flex-1 min-w-0">
+                <p class="font-medium text-white text-sm truncate" x-text="dish.name"></p>
+                <p class="text-xs text-gray-500" x-text="S.recipeSummary((dish.ingredients || []).length, !!(dish.recipe || '').trim())"></p>
+              </div>
+              <span class="text-gray-500 text-lg shrink-0">›</span>
+            </button>
+          </template>
+          <template x-if="recipeDishes().length === 0">
+            <p class="text-gray-500 italic text-sm text-center py-6" x-text="S.noRecipes"></p>
+          </template>
         </div>
       </template>
 
@@ -1280,6 +1446,22 @@
       unblock: 'Freigeben',
       tabList: 'Liste',
       tabBulk: 'Massenbearbeitung',
+      tabRecipes: 'Rezepte',
+      recipeButtonAdd: 'Rezept anlegen',
+      recipeButtonEdit: 'Rezept bearbeiten',
+      recipeTitle: 'Rezept',
+      recipeEditTitle: 'Rezept bearbeiten',
+      ingredients: 'Zutaten',
+      ingredientPlaceholder: 'z. B. 200 g Mehl',
+      addIngredient: 'Zutat',
+      removeIngredient: 'Zutat entfernen',
+      preparation: 'Zubereitung',
+      preparationPlaceholder: 'Arbeitsschritte, Garzeiten, Tipps …',
+      recipeEdit: 'Bearbeiten',
+      close: 'Schließen',
+      discardRecipe: 'Änderungen am Rezept verwerfen?',
+      noRecipes: 'Noch keine Rezepte. In der Liste mit 📖 bei einem Gericht anlegen.',
+      recipeSummary: (n, text) => [n ? `${n} ${n === 1 ? 'Zutat' : 'Zutaten'}` : '', text ? 'Zubereitung' : ''].filter(Boolean).join(' · '),
       addPhoto: 'Foto hinzufügen',
       changePhoto: 'Foto ändern',
       removePhoto: 'Foto entfernen',
@@ -1302,7 +1484,7 @@
       cropSaving: 'Wird gespeichert…',
       imageEncodeFailed: 'Bild konnte nicht verarbeitet werden.',
       imageReadFailed: 'Datei ist kein lesbares Bild.',
-      bulkHint: 'Ein Gericht pro Zeile. Neue Zeilen werden hinzugefügt, gelöschte Zeilen werden entfernt. Historie & Sperren bleiben erhalten. Ein hier geänderter Name gilt als neues Gericht, Foto und Zähler gehen verloren. Zum Umbenennen ✏️ in der Liste nutzen.',
+      bulkHint: 'Ein Gericht pro Zeile. Neue Zeilen werden hinzugefügt, gelöschte Zeilen werden entfernt. Historie & Sperren bleiben erhalten. Ein hier geänderter Name gilt als neues Gericht, Foto, Rezept und Zähler gehen verloren. Zum Umbenennen ✏️ in der Liste nutzen.',
       bulkPlaceholder: 'Spaghetti Bolognese\nHähnchen-Curry\n…',
       bulkSave: 'Speichern',
       cancel: 'Abbrechen',
@@ -1412,6 +1594,22 @@
       unblock: 'Unblock',
       tabList: 'List',
       tabBulk: 'Bulk edit',
+      tabRecipes: 'Recipes',
+      recipeButtonAdd: 'Add recipe',
+      recipeButtonEdit: 'Edit recipe',
+      recipeTitle: 'Recipe',
+      recipeEditTitle: 'Edit recipe',
+      ingredients: 'Ingredients',
+      ingredientPlaceholder: 'e.g. 200 g flour',
+      addIngredient: 'Ingredient',
+      removeIngredient: 'Remove ingredient',
+      preparation: 'Preparation',
+      preparationPlaceholder: 'Steps, cooking times, tips …',
+      recipeEdit: 'Edit',
+      close: 'Close',
+      discardRecipe: 'Discard changes to the recipe?',
+      noRecipes: 'No recipes yet. Add one with 📖 next to a dish in the list.',
+      recipeSummary: (n, text) => [n ? `${n} ${n === 1 ? 'ingredient' : 'ingredients'}` : '', text ? 'preparation' : ''].filter(Boolean).join(' · '),
       addPhoto: 'Add photo',
       changePhoto: 'Change photo',
       removePhoto: 'Remove photo',
@@ -1434,7 +1632,7 @@
       cropSaving: 'Saving…',
       imageEncodeFailed: 'Could not process the image.',
       imageReadFailed: 'That file is not a readable image.',
-      bulkHint: 'One dish per line. New lines are added, removed lines are deleted. History & blocks are preserved. A name changed here counts as a new dish and loses its photo and counts. To rename, use ✏️ in the list.',
+      bulkHint: 'One dish per line. New lines are added, removed lines are deleted. History & blocks are preserved. A name changed here counts as a new dish and loses its photo, recipe and counts. To rename, use ✏️ in the list.',
       bulkPlaceholder: 'Spaghetti Bolognese\nChicken Curry\n…',
       bulkSave: 'Save',
       cancel: 'Cancel',
@@ -1555,6 +1753,16 @@
         newDishName: '',
         dishSearch: '',
         editingDishId: null,
+        // Recipe dialog
+        showRecipe: false,
+        recipeMode: 'view',       // view | edit
+        recipeDish: null,
+        recipeDraft: { ingredients: [], recipe: '' },  // ingredients: [{ id, text }]
+        recipeSnapshotText: '',   // the draft as opened, to notice unsaved changes
+        recipeEditFromView: false,
+        recipeBusy: false,
+        ingredientSeq: 0,
+        recipeFocus: { id: null, atEnd: false, n: 0 },  // row that should take the cursor
         editingDishName: '',
         renameBusy: false,
         dishManagerTab: 'list',
@@ -1734,6 +1942,7 @@
         handleEscape() {
           // Close the topmost layer first
           if (this.showCropper) this.cancelCrop();
+          else if (this.showRecipe) this.requestCloseRecipe();
           else if (this.showMove) this.showMove = false;
           else if (this.modalOpen) this.closeModal();
           else if (this.showDishManager) this.showDishManager = false;
@@ -2373,6 +2582,126 @@
             alert(this.S.errorPrefix + e.message);
           }
         },
+        // ── Recipes ──
+        hasRecipe(dish) {
+          return !!dish && ((dish.ingredients || []).length > 0 || !!(dish.recipe || '').trim());
+        },
+        recipeDishes() {
+          // allDishes arrives sorted by name
+          return this.allDishes.filter(d => this.hasRecipe(d));
+        },
+        openRecipe(dish, mode) {
+          this.recipeDish = dish;
+          this.recipeMode = 'view';
+          this.showRecipe = true;
+          this.recipeEditFromView = false;
+          // Nothing to read yet: go straight to the editor
+          if (mode === 'edit' || !this.hasRecipe(dish)) this.editRecipe(false);
+        },
+        editRecipe(fromView = true) {
+          this.recipeEditFromView = fromView;
+          const lines = (this.recipeDish.ingredients || []).length ? this.recipeDish.ingredients : [''];
+          this.recipeDraft = {
+            ingredients: lines.map(text => ({ id: ++this.ingredientSeq, text })),
+            recipe: this.recipeDish.recipe || '',
+          };
+          this.recipeSnapshotText = this.recipeSnapshot();
+          this.recipeMode = 'edit';
+          const first = this.recipeDraft.ingredients.find(r => !r.text) || this.recipeDraft.ingredients[0];
+          this.focusIngredient(first.id, true);
+        },
+        recipeSnapshot() {
+          return JSON.stringify({
+            i: this.recipeDraft.ingredients.map(r => r.text.trim()).filter(Boolean),
+            r: this.recipeDraft.recipe.trim(),
+          });
+        },
+        focusIngredient(id, atEnd) {
+          // A fresh object every time, so the row's x-effect fires even when the
+          // same row is asked again. The row focuses itself once it is rendered;
+          // no timers, however long Alpine holds updates during a transition.
+          this.recipeFocus = { id, atEnd: !!atEnd, n: this.recipeFocus.n + 1 };
+        },
+        focusRow(el, target, attempt = 0) {
+          el.focus();
+          if (document.activeElement === el) {
+            if (target.atEnd) el.setSelectionRange(el.value.length, el.value.length);
+            return;
+          }
+          // The row can exist before the dialog is shown (x-show reveals it a
+          // frame later), and focus() on a hidden element does nothing. Try
+          // again briefly, unless another row has become the target meanwhile.
+          if (attempt < 40) {
+            setTimeout(() => {
+              if (this.recipeFocus === target) this.focusRow(el, target, attempt + 1);
+            }, 50);
+          }
+        },
+        addIngredient(at) {
+          const rows = this.recipeDraft.ingredients;
+          const row = { id: ++this.ingredientSeq, text: '' };
+          rows.splice(at === undefined ? rows.length : at, 0, row);
+          this.focusIngredient(row.id);
+        },
+        removeIngredient(i, focusPrevious) {
+          const rows = this.recipeDraft.ingredients;
+          rows.splice(i, 1);
+          if (!rows.length) rows.push({ id: ++this.ingredientSeq, text: '' });
+          if (focusPrevious) this.focusIngredient(rows[Math.max(0, i - 1)].id, true);
+        },
+        onIngredientBackspace(event, i) {
+          // Backspace in an empty line removes it, like in a notes app
+          const rows = this.recipeDraft.ingredients;
+          if (rows[i].text === '' && rows.length > 1) {
+            event.preventDefault();
+            this.removeIngredient(i, true);
+          }
+        },
+        requestCloseRecipe() {
+          if (this.recipeMode === 'edit'
+              && this.recipeSnapshot() !== this.recipeSnapshotText
+              && !confirm(this.S.discardRecipe)) return;
+          // Cancelling an edit started from the read view goes back to it
+          if (this.recipeMode === 'edit' && this.recipeEditFromView) this.recipeMode = 'view';
+          else this.closeRecipe();
+        },
+        closeRecipe() {
+          this.showRecipe = false;
+          this.recipeDish = null;
+          this.recipeMode = 'view';
+        },
+        async saveRecipe() {
+          const dish = this.recipeDish;
+          if (!dish) return;
+          this.recipeBusy = true;
+          try {
+            const resp = await fetch(`${API}/dishes/${dish.id}/recipe`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                ingredients: this.recipeDraft.ingredients.map(r => r.text),
+                recipe: this.recipeDraft.recipe,
+              }),
+            });
+            // A backend from before recipes has no such route: new files, HA not restarted
+            if (resp.status === 404 || resp.status === 405) {
+              const text = await resp.text();
+              throw new Error(text.includes('dish not found') ? text : this.S.renameNeedsRestart);
+            }
+            if (!resp.ok) throw new Error(await resp.text());
+            const saved = await resp.json();
+            await this.loadDishes();
+            this.recipeDish = this.allDishes.find(d => d.id === saved.id) || saved;
+            // Show what was saved; an emptied recipe simply closes the dialog
+            if (this.hasRecipe(this.recipeDish)) this.recipeMode = 'view';
+            else this.closeRecipe();
+          } catch(e) {
+            alert(this.S.errorPrefix + e.message);
+          } finally {
+            this.recipeBusy = false;
+          }
+        },
+
         // ── Rename in place ──
         startRenameDish(dish) {
           this.editingDishId = dish.id;

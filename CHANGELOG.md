@@ -5,6 +5,19 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Recipes.** Each dish can carry an ingredient list and a free-text
+  preparation. 📖 in the dish list opens the editor: one line per ingredient
+  (Enter adds the next, Backspace in an empty line removes it, ✕ deletes),
+  the preparation below. A new **Recipes** tab lists every dish with a recipe
+  and opens a read view with an Edit button. Recipes belong to the dish, so
+  renaming keeps them. `PUT /api/meal_planner/dishes/{id}/recipe` with
+  `{"ingredients": [...], "recipe": "..."}`.
+
+### Changed
+- The dish manager's tabs sit two by two on phones instead of squeezing four
+  wrapped labels into one row.
+
 ## [1.9.0] - 2026-11-05
 
 ### Added

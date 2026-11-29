@@ -58,6 +58,11 @@ TYPE_CUSTOM = "custom"
 # Day types that name a place rather than a dish; their photos live in "places"
 PLACE_TYPES = (TYPE_EATING_OUT, TYPE_ORDER)
 
+# Recipes stored on a dish: ingredient lines plus free-text preparation
+MAX_INGREDIENTS = 100
+MAX_INGREDIENT_LENGTH = 200
+MAX_RECIPE_LENGTH = 20000
+
 # Dish photos — stored in the config dir, served as static files
 IMAGE_DIR_NAME = "meal_planner_images"
 IMAGE_URL_BASE = "/meal_planner_images"

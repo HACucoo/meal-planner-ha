@@ -28,6 +28,9 @@ from .const import (
     IMAGE_FETCH_ALLOWED_HOSTS,
     IMAGE_URL_BASE,
     MAX_IMAGE_BYTES,
+    MAX_INGREDIENT_LENGTH,
+    MAX_INGREDIENTS,
+    MAX_RECIPE_LENGTH,
     PANEL_ICON,
     PANEL_TITLE,
     PANEL_URL,
@@ -72,6 +75,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: MealPlannerConfigEntry) 
         await store.async_save(data)
     # Added in 1.8.0 — older stores simply start without place photos
     data.setdefault("places", [])
+    # Added in 1.10.0 — dishes from older stores start without a recipe
+    for dish in data.get("dishes", []):
+        dish.setdefault("ingredients", [])
+        dish.setdefault("recipe", "")
 
     # Usage counters are derived from the plan — heals any drift from older versions
     _recompute_dish_usage(data)
@@ -93,6 +100,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MealPlannerConfigEntry) 
             MealPlannerDishView,
             MealPlannerDishImageView,
             MealPlannerDishImageFetchView,
+            MealPlannerDishRecipeView,
             MealPlannerPlacesView,
             MealPlannerPlaceImageView,
             MealPlannerPlanView,
@@ -218,6 +226,8 @@ def _new_dish(name: str) -> dict:
         "blocked_until": None,
         "use_count": 0,
         "image": None,
+        "ingredients": [],
+        "recipe": "",
         "created_at": date.today().isoformat(),
     }
 
@@ -510,6 +520,59 @@ class MealPlannerDishView(MealPlannerBaseView):
             )
         await self.rt.store.async_save(data)
         return self.json_message("deleted")
+
+
+class MealPlannerDishRecipeView(MealPlannerBaseView):
+    """PUT /api/meal_planner/dishes/{dish_id}/recipe  – store a dish's recipe.
+
+    Body: { "ingredients": ["200 g Mehl", ...], "recipe": "free text" }
+
+    Both parts are optional and replace what was stored. The recipe lives on
+    the dish record, so renaming keeps it; deleting the dish removes it.
+    """
+
+    url = "/api/meal_planner/dishes/{dish_id}/recipe"
+    name = "api:meal_planner:dish_recipe"
+
+    async def put(self, request: web.Request, dish_id: str) -> web.Response:
+        body = await self.read_json(request)
+        if body is None:
+            return self.json_message("invalid JSON body", status_code=400)
+
+        raw_ingredients = body.get("ingredients", [])
+        if not isinstance(raw_ingredients, list) or not all(
+            isinstance(i, str) for i in raw_ingredients
+        ):
+            return self.json_message("ingredients must be a list of strings", status_code=400)
+        # Blank lines are what the editor leaves behind; drop them quietly
+        ingredients = [i.strip() for i in raw_ingredients if i.strip()]
+        if len(ingredients) > MAX_INGREDIENTS:
+            return self.json_message(
+                f"too many ingredients (max {MAX_INGREDIENTS})", status_code=400
+            )
+        if any(len(i) > MAX_INGREDIENT_LENGTH for i in ingredients):
+            return self.json_message(
+                f"ingredient too long (max {MAX_INGREDIENT_LENGTH} characters)",
+                status_code=400,
+            )
+
+        recipe = body.get("recipe", "")
+        if not isinstance(recipe, str):
+            return self.json_message("recipe must be a string", status_code=400)
+        recipe = recipe.strip()
+        if len(recipe) > MAX_RECIPE_LENGTH:
+            return self.json_message(
+                f"recipe too long (max {MAX_RECIPE_LENGTH} characters)", status_code=400
+            )
+
+        data = self.rt.data
+        dish = next((d for d in data["dishes"] if d["id"] == dish_id), None)
+        if dish is None:
+            return self.json_message("dish not found", status_code=404)
+        dish["ingredients"] = ingredients
+        dish["recipe"] = recipe
+        await self.rt.store.async_save(data)
+        return self.json(dish)
 
 
 class MealPlannerDishImageView(MealPlannerBaseView):

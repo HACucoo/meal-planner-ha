@@ -199,7 +199,7 @@ hass = types.SimpleNamespace(
 )
 
 VIEWS = []
-for cls in (mp.MealPlannerDishesView, mp.MealPlannerDishView, mp.MealPlannerDishImageView,
+for cls in (mp.MealPlannerDishesView, mp.MealPlannerDishView, mp.MealPlannerDishImageView, mp.MealPlannerDishRecipeView,
             mp.MealPlannerPlacesView, mp.MealPlannerPlaceImageView, mp.MealPlannerPlanView,
             mp.MealPlannerDayView, mp.MealPlannerMoveView, mp.MealPlannerSuggestView,
             mp.MealPlannerRejectView, mp.MealPlannerUnblockView, mp.MealPlannerHistoryCSVView,
@@ -270,7 +270,7 @@ class Handler(BaseHTTPRequestHandler):
         rel = u.path.lstrip("/") or "index.html"
         return self._file(FRONTEND, rel)
 
-    do_GET = do_POST = do_DELETE = do_PATCH = _route
+    do_GET = do_POST = do_DELETE = do_PATCH = do_PUT = _route
 
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@ A HACS integration that adds a touch-friendly dinner planner to your Home Assist
 - **Chefkoch 👨‍🍳** — pulls a random German recipe (name + image) from Chefkoch's recipe API
 - **Dish manager** — add, remove, or bulk-edit your dish list; blocked dishes can be unblocked early
 - **Photos** — give a dish, a restaurant or a delivery service a picture and it appears behind that day's card, with the text on translucent bubbles; entirely optional, a plain text-only list keeps working
+- **Recipes** — an ingredient list and free-text preparation per dish, edited from the dish list and browsable in their own tab
 - **Statistics** — every dish, restaurant and delivery service ever planned, sortable by name, how often and when last
 - **Dashboard cards** — the next meals as slim photo rows, or a compact 7-day list; the photo card has a visual editor and opens the planner on tap
 - **History export** — download your full meal history as CSV
@@ -61,6 +62,8 @@ A HACS integration that adds a touch-friendly dinner planner to your Home Assist
 | Manage dish list | Tap "Manage dish list" at the bottom |
 | Find a dish | Manage dish list → type into the search field; every word must match, case and accents are ignored |
 | Rename a dish | Manage dish list → ✏️ (or double-click the name), Enter to save; photo, history and statistics stay with it |
+| Add or edit a recipe | Manage dish list → 📖 next to the dish (full colour once it has one); Enter adds the next ingredient line, Backspace in an empty line removes it |
+| Read a recipe | Manage dish list → "Recipes" tab → tap the dish |
 | Add or change a dish photo | Manage dish list → tap the tile to the left of the dish |
 | Remove a dish photo | Manage dish list → tap 🚫 on that row |
 | Photo for eating out / order | Tap the planned day → "Add photo", or Manage dish list → "Eating out & orders" |
