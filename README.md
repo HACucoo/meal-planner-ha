@@ -18,6 +18,7 @@ A HACS integration that adds a touch-friendly dinner planner to your Home Assist
 - **Dish manager** — add, remove, or bulk-edit your dish list; blocked dishes can be unblocked early
 - **Photos** — give a dish, a restaurant or a delivery service a picture and it appears behind that day's card, with the text on translucent bubbles; entirely optional, a plain text-only list keeps working
 - **Recipes** — an ingredient list and free-text preparation per dish, edited from the dish list and browsable in their own tab
+- **Ingredients needed** — everything the planned dishes need from today up to a chosen day, merged into one list ready to copy into a shopping app
 - **Statistics** — every dish, restaurant and delivery service ever planned, sortable by name, how often and when last
 - **Dashboard cards** — the next meals as slim photo rows, or a compact 7-day list; the photo card has a visual editor and opens the planner on tap
 - **History export** — download your full meal history as CSV
@@ -64,6 +65,7 @@ A HACS integration that adds a touch-friendly dinner planner to your Home Assist
 | Rename a dish | Manage dish list → ✏️ (or double-click the name), Enter to save; photo, history and statistics stay with it |
 | Add or edit a recipe | Manage dish list → 📖 next to the dish (full colour once it has one); Enter adds the next ingredient line, Backspace in an empty line removes it |
 | Read a recipe | Manage dish list → "Recipes" tab → tap the dish |
+| Shopping list | Tap "Ingredients" at the bottom, pick the last day, then "Copy list" — one item per line |
 | Add or change a dish photo | Manage dish list → tap the tile to the left of the dish |
 | Remove a dish photo | Manage dish list → tap 🚫 on that row |
 | Photo for eating out / order | Tap the planned day → "Add photo", or Manage dish list → "Eating out & orders" |

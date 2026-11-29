@@ -14,6 +14,15 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   renaming keeps them. `PUT /api/meal_planner/dishes/{id}/recipe` with
   `{"ingredients": [...], "recipe": "..."}`.
 
+- **Ingredients needed** (link at the bottom): every ingredient of the dishes
+  planned from today up to and including a chosen day, with quick picks for
+  tomorrow, Sunday, 7 and 14 days. Lines are merged: amounts of the same item
+  add up (g/kg and ml/l are converted, "Zwiebel"/"Zwiebeln" count as one,
+  notes in brackets do not split an item), different units stay side by side
+  ("1 Dose + 4 Tomaten"), and a dish planned twice counts twice. Planned
+  dishes without ingredients are named. "Copy list" puts one item per line on
+  the clipboard, with a fallback that also works over plain http.
+
 ### Changed
 - The dish manager's tabs sit two by two on phones instead of squeezing four
   wrapped labels into one row.

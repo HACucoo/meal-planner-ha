@@ -542,6 +542,8 @@
       <span class="text-gray-700 text-xs">·</span>
       <button class="text-gray-600 text-xs hover:text-gray-400 underline" @click="openStats()" x-text="S.statistics"></button>
       <span class="text-gray-700 text-xs">·</span>
+      <button class="text-gray-600 text-xs hover:text-gray-400 underline" @click="openShopping()" x-text="S.shoppingLink"></button>
+      <span class="text-gray-700 text-xs">·</span>
       <a class="text-gray-600 text-xs hover:text-gray-400 underline" href="/api/meal_planner/history.csv" download="meal-history.csv" x-text="S.downloadHistory"></a>
     </div>
   </div>
@@ -1272,6 +1274,95 @@
   </div>
 
   <!-- ================================================================
+       INGREDIENTS NEEDED — shopping list from the planned days
+  ================================================================ -->
+  <div class="modal-overlay" x-show="showShopping" x-transition @click.self="showShopping = false">
+    <div class="modal" x-show="showShopping" x-transition style="max-width:560px">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-lg font-bold text-white" x-text="S.shoppingTitle"></h2>
+        <button class="text-gray-500 hover:text-white text-2xl leading-none" @click="showShopping = false">×</button>
+      </div>
+
+      <!-- Range: always from today, up to and including the chosen day -->
+      <div class="flex flex-wrap items-center gap-2 mb-2">
+        <span class="text-sm text-gray-400" x-text="S.shoppingUntil"></span>
+        <input
+          type="date"
+          x-model="shoppingUntil"
+          :min="today"
+          @change="buildShopping()"
+          class="bg-gray-800 border border-gray-600 rounded-lg px-2 py-1 text-white text-sm focus:outline-none focus:border-blue-500"
+          :style="'color-scheme:' + (darkTheme() ? 'dark' : 'light')"
+        />
+      </div>
+      <div class="flex flex-wrap gap-1.5 mb-3">
+        <template x-for="opt in shoppingPresets()" :key="opt.key">
+          <button
+            class="btn btn-neutral text-xs px-2.5 py-1"
+            :class="shoppingUntil === opt.iso ? 'ring-2 ring-blue-400' : ''"
+            @click="shoppingUntil = opt.iso; buildShopping()"
+            x-text="opt.label"
+          ></button>
+        </template>
+      </div>
+
+      <template x-if="shoppingLoading">
+        <p class="text-gray-500 text-sm py-4 text-center">⏳</p>
+      </template>
+
+      <template x-if="!shoppingLoading">
+        <div>
+          <p class="text-xs text-gray-500 mb-2" x-text="S.shoppingFor(shoppingDishCount, shoppingUntilLabel())"></p>
+
+          <template x-if="shoppingItems.length === 0">
+            <p class="text-gray-500 italic text-sm text-center py-4" x-text="S.shoppingEmpty"></p>
+          </template>
+          <ul class="recipe-ingredients mb-3 max-h-[45vh] overflow-y-auto pr-1" x-show="shoppingItems.length > 0">
+            <template x-for="item in shoppingItems" :key="item.text">
+              <li>
+                <span x-text="item.text"></span>
+                <span class="text-xs text-gray-500 ml-1" x-text="'· ' + item.dishes.join(', ')"></span>
+              </li>
+            </template>
+          </ul>
+
+          <p
+            x-show="shoppingMissing.length > 0"
+            class="text-xs text-amber-400 mb-3"
+            x-text="S.shoppingMissing + ' ' + shoppingMissing.join(', ')"
+          ></p>
+
+          <!-- Plain text, shown when copying is not possible or on request -->
+          <textarea
+            x-show="shoppingShowText"
+            x-ref="shoppingText"
+            readonly
+            rows="8"
+            class="w-full bg-gray-800 border border-gray-600 rounded-xl px-3 py-2 text-white text-sm font-mono mb-3"
+            :value="shoppingText()"
+          ></textarea>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              class="btn btn-primary flex-1"
+              :disabled="shoppingItems.length === 0"
+              @click="copyShopping()"
+              x-text="shoppingCopied ? S.shoppingCopied : S.shoppingCopy"
+            ></button>
+            <button class="btn btn-neutral" @click="showShopping = false" x-text="S.close"></button>
+          </div>
+          <button
+            x-show="shoppingItems.length > 0 && !shoppingShowText"
+            class="mt-2 text-xs text-gray-500 hover:text-gray-300 underline"
+            @click="shoppingShowText = true"
+            x-text="S.shoppingAsText"
+          ></button>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <!-- ================================================================
        STATISTICS MODAL
   ================================================================ -->
   <div class="modal-overlay" x-show="showStats" x-transition @click.self="showStats = false">
@@ -1499,6 +1590,19 @@
       // Statistics
       statistics: 'Statistik',
       statsTitle: 'Koch-Statistik',
+      shoppingLink: 'Zutaten',
+      shoppingTitle: 'Benötigte Zutaten',
+      shoppingUntil: 'Von heute bis einschließlich',
+      shoppingTomorrow: 'Morgen',
+      shoppingSunday: 'Bis Sonntag',
+      shopping7: '7 Tage',
+      shopping14: '14 Tage',
+      shoppingFor: (n, until) => `${n} ${n === 1 ? 'Gericht' : 'Gerichte'} bis ${until}`,
+      shoppingEmpty: 'Für diesen Zeitraum sind keine Zutaten hinterlegt.',
+      shoppingMissing: 'Ohne hinterlegte Zutaten:',
+      shoppingCopy: '📋 Liste kopieren',
+      shoppingCopied: '✓ Kopiert',
+      shoppingAsText: 'Als Text anzeigen',
       statsColDish: 'Gericht',
       statsColPlace: 'Wo',
       statsColCount: 'Wie oft',
@@ -1647,6 +1751,19 @@
       // Statistics
       statistics: 'Statistics',
       statsTitle: 'Cooking Statistics',
+      shoppingLink: 'Ingredients',
+      shoppingTitle: 'Ingredients needed',
+      shoppingUntil: 'From today up to and including',
+      shoppingTomorrow: 'Tomorrow',
+      shoppingSunday: 'Until Sunday',
+      shopping7: '7 days',
+      shopping14: '14 days',
+      shoppingFor: (n, until) => `${n} ${n === 1 ? 'dish' : 'dishes'} until ${until}`,
+      shoppingEmpty: 'No ingredients are stored for this period.',
+      shoppingMissing: 'No ingredients stored for:',
+      shoppingCopy: '📋 Copy list',
+      shoppingCopied: '✓ Copied',
+      shoppingAsText: 'Show as text',
       statsColDish: 'Dish',
       statsColPlace: 'Where',
       statsColCount: 'How often',
@@ -1682,6 +1799,121 @@
       const day = d.getDay() === 0 ? 7 : d.getDay();
       d.setDate(d.getDate() - day + 1);
       return d;
+    }
+
+    // ── Ingredients needed: "500 g Hackfleisch" → amount, unit, item ──
+    // Unit spellings → canonical unit. g/kg and ml/cl/dl/l are converted so
+    // they add up; any other unit only adds up with itself.
+    const INGREDIENT_UNITS = {
+      g: 'g', gr: 'g', gramm: 'g', kg: 'kg', kilo: 'kg',
+      ml: 'ml', cl: 'cl', dl: 'dl', l: 'l', liter: 'l',
+      el: 'EL', tl: 'TL', msp: 'Msp.', prise: 'Prise', prisen: 'Prise',
+      dose: 'Dose', dosen: 'Dose', pck: 'Pck.', packung: 'Pck.', packungen: 'Pck.', 'päckchen': 'Pck.',
+      'stück': 'Stück', stk: 'Stück', bund: 'Bund', zehe: 'Zehe', zehen: 'Zehe',
+      becher: 'Becher', glas: 'Glas', 'gläser': 'Glas', scheibe: 'Scheibe', scheiben: 'Scheibe',
+      tasse: 'Tasse', tassen: 'Tasse', beutel: 'Beutel', flasche: 'Flasche', flaschen: 'Flasche',
+      kopf: 'Kopf', 'köpfe': 'Kopf', handvoll: 'Handvoll', 'würfel': 'Würfel',
+      tbsp: 'tbsp', tsp: 'tsp', cup: 'cup', cups: 'cup', can: 'can', cans: 'can', pinch: 'pinch',
+    };
+    const UNIT_BASE = { g: ['g', 1], kg: ['g', 1000], ml: ['ml', 1], cl: ['ml', 10], dl: ['ml', 100], l: ['ml', 1000] };
+    const UNIT_PLURAL = {
+      Dose: 'Dosen', Prise: 'Prisen', Zehe: 'Zehen', Scheibe: 'Scheiben', Tasse: 'Tassen',
+      Flasche: 'Flaschen', Glas: 'Gläser', Kopf: 'Köpfe', cup: 'cups', can: 'cans',
+    };
+    const FRACTIONS = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3 };
+
+    function parseQty(text) {
+      const s = text.replace(/\s+/g, ' ').trim();
+      if (s in FRACTIONS) return FRACTIONS[s];
+      const frac = s.match(/^(\d+) ?\/ ?(\d+)$/);
+      if (frac) return +frac[1] / +frac[2];
+      const mixed = s.match(/^(\d+(?:[.,]\d+)?) ?([½¼¾⅓⅔])$/);
+      if (mixed) return parseFloat(mixed[1].replace(',', '.')) + FRACTIONS[mixed[2]];
+      return parseFloat(s.replace(',', '.'));
+    }
+
+    function parseIngredient(line) {
+      let rest = line.trim();
+      let qty = null, unit = '';
+      // A leading amount: 2, 1,5, 1/2, ½, 1 ½ — but not a range like 2-3,
+      // which stays part of the text and is listed as written
+      const m = rest.match(/^(\d+\s*\/\s*\d+|\d+(?:[.,]\d+)?(?:\s*[½¼¾⅓⅔])?|[½¼¾⅓⅔])(?![\d\/.,])(?!\s*[-–]\s*\d)\s*/);
+      if (m) {
+        qty = parseQty(m[1]);
+        rest = rest.slice(m[0].length);
+        const u = rest.match(/^([A-Za-zÄÖÜäöüß]+)\.?(?=\s|$)/);
+        if (u && INGREDIENT_UNITS[u[1].toLowerCase()] && rest.slice(u[0].length).trim()) {
+          unit = INGREDIENT_UNITS[u[1].toLowerCase()];
+          rest = rest.slice(u[0].length);
+        }
+      }
+      // Notes in brackets ("frisch") do not split an item, but stay visible
+      const notes = [];
+      const name = rest
+        .replace(/\(([^)]*)\)/g, (_, note) => { if (note.trim()) notes.push(note.trim()); return ' '; })
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/[,;.]$/, '');
+      return { qty, unit, name: name || line.trim(), notes };
+    }
+
+    function buildShoppingList(sources, lang) {
+      // sources: [{ dish: 'Lasagne', lines: ['500 g Hackfleisch', …] }, …]
+      const items = new Map();
+      const findKey = key => {
+        if (items.has(key)) return key;
+        // Zwiebel / Zwiebeln, Tomate / Tomaten, Ei / Eier
+        for (const suffix of ['n', 'en', 'e', 'er', 's']) {
+          if (items.has(key + suffix)) return key + suffix;
+          const stem = key.slice(0, -suffix.length);
+          if (key.endsWith(suffix) && stem.length >= 2 && items.has(stem)) return stem;
+        }
+        return null;
+      };
+      for (const src of sources) {
+        for (const line of src.lines) {
+          const p = parseIngredient(line);
+          const raw = p.name.toLowerCase();
+          const key = findKey(raw) || raw;
+          let item = items.get(key);
+          if (!item) {
+            item = { names: new Set(), notes: new Set(), sums: new Map(), dishes: new Set() };
+            items.set(key, item);
+          }
+          item.names.add(p.name);
+          p.notes.forEach(n => item.notes.add(n));
+          item.dishes.add(src.dish);
+          if (p.qty === null || isNaN(p.qty)) continue;  // "Salz": listed once, no amount
+          const [unit, factor] = UNIT_BASE[p.unit] || [p.unit, 1];
+          item.sums.set(unit, (item.sums.get(unit) || 0) + p.qty * factor);
+        }
+      }
+      const num = n => n.toLocaleString(lang, { maximumFractionDigits: 2 });
+      const amount = (unit, n) => {
+        if (unit === 'g' && n >= 1000) return `${num(n / 1000)} kg`;
+        if (unit === 'ml' && n >= 1000) return `${num(n / 1000)} l`;
+        if (!unit) return num(n);
+        return `${num(n)} ${n > 1 && UNIT_PLURAL[unit] ? UNIT_PLURAL[unit] : unit}`;
+      };
+      return [...items.values()]
+        .map(item => {
+          // A bare count goes last when units are mixed: "1 Dose + 4 Tomaten"
+          const parts = [...item.sums].sort(([u1], [u2]) => (u1 === '') - (u2 === ''));
+          const qty = parts.map(([unit, n]) => amount(unit, n)).join(' + ');
+          const notes = [...item.notes].join(', ');
+          // More than one: prefer the plural spelling if any recipe used it
+          // ("4 Zwiebeln" rather than "4 Zwiebel"); the longest variant is it
+          const spellings = [...item.names];
+          const many = [...item.sums.values()].some(n => n > 1);
+          const name = many ? spellings.reduce((a, b) => (b.length > a.length ? b : a)) : spellings[0];
+          return {
+            text: `${qty ? qty + ' ' : ''}${name}${notes ? ` (${notes})` : ''}`,
+            dishes: [...item.dishes],
+            // Sort by the word, not by an amount written into it ("2-3 Äpfel")
+            sortKey: name.replace(/^[\d\s.,\/½¼¾⅓⅔–-]+/, '').toLowerCase(),
+          };
+        })
+        .sort((a, b) => a.sortKey.localeCompare(b.sortKey, lang));
     }
 
     function toISO(date) {
@@ -1728,6 +1960,16 @@
 
         // Statistics
         showStats: false,
+
+        // Ingredients needed
+        showShopping: false,
+        shoppingUntil: '',
+        shoppingItems: [],
+        shoppingDishCount: 0,
+        shoppingMissing: [],
+        shoppingLoading: false,
+        shoppingCopied: false,
+        shoppingShowText: false,
         statsData: null,
         statsTab: 'dishes',                        // dishes | eating_out | order
         statsSort: { key: 'count', dir: 'desc' },  // key: name | count | last_used
@@ -1947,6 +2189,7 @@
           else if (this.modalOpen) this.closeModal();
           else if (this.showDishManager) this.showDishManager = false;
           else if (this.showStats) this.showStats = false;
+          else if (this.showShopping) this.showShopping = false;
         },
         async startEdit() {
           this.editMode = true;
@@ -2582,6 +2825,99 @@
             alert(this.S.errorPrefix + e.message);
           }
         },
+        // ── Ingredients needed ──
+        darkTheme() {
+          return document.documentElement.getAttribute('data-theme') !== 'light';
+        },
+        shoppingPresets() {
+          const now = new Date();
+          const plus = n => { const d = new Date(now); d.setDate(now.getDate() + n); return toISO(d); };
+          const toSunday = (7 - now.getDay()) % 7;  // today when it is Sunday
+          return [
+            { key: 'tomorrow', label: this.S.shoppingTomorrow, iso: plus(1) },
+            { key: 'sunday', label: this.S.shoppingSunday, iso: plus(toSunday) },
+            { key: 'week', label: this.S.shopping7, iso: plus(6) },
+            { key: 'fortnight', label: this.S.shopping14, iso: plus(13) },
+          ];
+        },
+        shoppingUntilLabel() {
+          if (!this.shoppingUntil) return '';
+          return new Intl.DateTimeFormat(this.lang, { weekday: 'short', day: 'numeric', month: 'short' })
+            .format(new Date(this.shoppingUntil + 'T12:00'));
+        },
+        async openShopping() {
+          this.showShopping = true;
+          this.shoppingShowText = false;
+          if (!this.shoppingUntil || this.shoppingUntil < this.today) {
+            this.shoppingUntil = this.shoppingPresets().find(p => p.key === 'week').iso;
+          }
+          await this.buildShopping();
+        },
+        async buildShopping() {
+          if (!this.shoppingUntil || this.shoppingUntil < this.today) this.shoppingUntil = this.today;
+          this.shoppingLoading = true;
+          this.shoppingCopied = false;
+          try {
+            // Recipes may have changed since the panel loaded
+            const [planResp] = await Promise.all([
+              fetch(`${API}/plan?from=${this.today}&to=${this.shoppingUntil}`),
+              this.loadDishes(),
+            ]);
+            const plan = planResp.ok ? await planResp.json() : {};
+            const sources = [];
+            const missing = new Set();
+            let count = 0;
+            for (const day of Object.keys(plan).sort()) {
+              const entry = plan[day];
+              if (!entry || !['dish', 'custom'].includes(entry.type)) continue;
+              count++;
+              const dish = this.dishFor(entry);
+              const lines = (dish && dish.ingredients) || [];
+              // A dish planned twice needs its ingredients twice
+              if (lines.length) sources.push({ dish: dish.name, lines });
+              else missing.add(entry.dish_name || '?');
+            }
+            this.shoppingDishCount = count;
+            this.shoppingMissing = [...missing];
+            this.shoppingItems = buildShoppingList(sources, this.lang);
+          } catch(e) {
+            console.error('Building the ingredient list failed', e);
+            this.shoppingItems = [];
+          } finally {
+            this.shoppingLoading = false;
+          }
+        },
+        shoppingText() {
+          // One item per line: shopping-list apps turn each line into an entry
+          return this.shoppingItems.map(i => i.text).join('\n');
+        },
+        async copyShopping() {
+          const text = this.shoppingText();
+          let ok = false;
+          // The async clipboard API needs https; HA is often reached over plain http
+          if (navigator.clipboard && window.isSecureContext) {
+            try { await navigator.clipboard.writeText(text); ok = true; } catch(e) { /* fall back */ }
+          }
+          if (!ok) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+            document.body.appendChild(ta);
+            ta.select();
+            try { ok = document.execCommand('copy'); } catch(e) { ok = false; }
+            ta.remove();
+          }
+          if (ok) {
+            this.shoppingCopied = true;
+            setTimeout(() => { this.shoppingCopied = false; }, 2000);
+          } else {
+            // Last resort: show the text, selected, for copying by hand
+            this.shoppingShowText = true;
+            setTimeout(() => this.$refs.shoppingText?.select(), 50);
+          }
+        },
+
         // ── Recipes ──
         hasRecipe(dish) {
           return !!dish && ((dish.ingredients || []).length > 0 || !!(dish.recipe || '').trim());
