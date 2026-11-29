@@ -10,13 +10,16 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   preparation. 📖 in the dish list opens the editor: one line per ingredient
   (Enter adds the next, Backspace in an empty line removes it, ✕ deletes),
   the preparation below. A new **Recipes** tab lists every dish with a recipe
-  and opens a read view with an Edit button. Recipes belong to the dish, so
+  and opens a read view with an Edit button; a planned day's dialog has a
+  "📖 Recipe" button too. Recipes belong to the dish, so
   renaming keeps them. `PUT /api/meal_planner/dishes/{id}/recipe` with
   `{"ingredients": [...], "recipe": "..."}`.
 
 - **Ingredients needed** (link at the bottom): every ingredient of the dishes
-  planned from today up to and including a chosen day, with quick picks for
-  tomorrow, Sunday, 7 and 14 days. Lines are merged: amounts of the same item
+  planned in a chosen period. It starts on the coming Saturday and runs to
+  the Friday after; both ends can be changed (quick picks: today / Saturday
+  for the start, until Sunday / 7 / 14 days for the end, and moving the
+  start keeps the length). Lines are merged: amounts of the same item
   add up (g/kg and ml/l are converted, "Zwiebel"/"Zwiebeln" count as one,
   notes in brackets do not split an item), different units stay side by side
   ("1 Dose + 4 Tomaten"), and a dish planned twice counts twice. Planned

@@ -577,15 +577,26 @@
             <span class="tag" :class="typeTagClass(plan[activeDay?.iso]?.type)" x-text="typeLabel(plan[activeDay?.iso]?.type)"></span>
             <span class="ml-2 font-semibold text-white text-sm" x-text="plan[activeDay?.iso]?.dish_name"></span>
           </div>
-          <!-- Photo for the dish or the place of this day -->
-          <template x-if="activeDayPhotoTarget()">
+          <!-- Recipe of the dish, photo of the dish or place of this day -->
+          <template x-if="activeDayDish() || activeDayPhotoTarget()">
             <div class="flex items-center gap-2 mb-3">
-              <button
-                class="btn btn-neutral text-xs shrink-0"
-                @click="pickImage(activeDayPhotoTarget())"
-                x-text="'📷 ' + (activeDayPhotoTarget().hasOwn ? S.changePhoto : S.addPhoto)"
-              ></button>
-              <span class="text-xs text-gray-500 min-w-0 truncate" x-text="S.photoAppliesTo + ' ' + activeDayPhotoTarget().label"></span>
+              <template x-if="activeDayDish()">
+                <button
+                  class="btn btn-neutral text-xs shrink-0"
+                  @click="openRecipe(activeDayDish(), 'view')"
+                  x-text="'📖 ' + (hasRecipe(activeDayDish()) ? S.recipeTitle : S.recipeButtonAdd)"
+                ></button>
+              </template>
+              <template x-if="activeDayPhotoTarget()">
+                <button
+                  class="btn btn-neutral text-xs shrink-0"
+                  @click="pickImage(activeDayPhotoTarget())"
+                  x-text="'📷 ' + (activeDayPhotoTarget().hasOwn ? S.changePhoto : S.addPhoto)"
+                ></button>
+              </template>
+              <template x-if="activeDayPhotoTarget()">
+                <span class="text-xs text-gray-500 min-w-0 truncate" x-text="S.photoAppliesTo + ' ' + activeDayPhotoTarget().label"></span>
+              </template>
             </div>
           </template>
           <!-- One row from tablet width up; on phones move/swap gets a row of its own -->
@@ -1283,27 +1294,45 @@
         <button class="text-gray-500 hover:text-white text-2xl leading-none" @click="showShopping = false">×</button>
       </div>
 
-      <!-- Range: always from today, up to and including the chosen day -->
-      <div class="flex flex-wrap items-center gap-2 mb-2">
+      <!-- Range: from (next Saturday by default) up to and including the end day -->
+      <div class="grid gap-x-3 gap-y-2 mb-3 items-center" style="grid-template-columns:auto 1fr">
+        <span class="text-sm text-gray-400" x-text="S.shoppingFrom"></span>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <input
+            type="date"
+            x-model="shoppingFrom"
+            @change="shoppingFromChanged()"
+            class="bg-gray-800 border border-gray-600 rounded-lg px-2 py-1 text-white text-sm focus:outline-none focus:border-blue-500"
+            :style="'color-scheme:' + (darkTheme() ? 'dark' : 'light')"
+          />
+          <template x-for="opt in shoppingFromPresets()" :key="opt.key">
+            <button
+              class="btn btn-neutral text-xs px-2.5 py-1"
+              :class="shoppingFrom === opt.iso ? 'ring-2 ring-blue-400' : ''"
+              @click="shoppingFrom = opt.iso; shoppingFromChanged()"
+              x-text="opt.label"
+            ></button>
+          </template>
+        </div>
         <span class="text-sm text-gray-400" x-text="S.shoppingUntil"></span>
-        <input
-          type="date"
-          x-model="shoppingUntil"
-          :min="today"
-          @change="buildShopping()"
-          class="bg-gray-800 border border-gray-600 rounded-lg px-2 py-1 text-white text-sm focus:outline-none focus:border-blue-500"
-          :style="'color-scheme:' + (darkTheme() ? 'dark' : 'light')"
-        />
-      </div>
-      <div class="flex flex-wrap gap-1.5 mb-3">
-        <template x-for="opt in shoppingPresets()" :key="opt.key">
-          <button
-            class="btn btn-neutral text-xs px-2.5 py-1"
-            :class="shoppingUntil === opt.iso ? 'ring-2 ring-blue-400' : ''"
-            @click="shoppingUntil = opt.iso; buildShopping()"
-            x-text="opt.label"
-          ></button>
-        </template>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <input
+            type="date"
+            x-model="shoppingUntil"
+            :min="shoppingFrom"
+            @change="shoppingUntilChanged()"
+            class="bg-gray-800 border border-gray-600 rounded-lg px-2 py-1 text-white text-sm focus:outline-none focus:border-blue-500"
+            :style="'color-scheme:' + (darkTheme() ? 'dark' : 'light')"
+          />
+          <template x-for="opt in shoppingUntilPresets()" :key="opt.key">
+            <button
+              class="btn btn-neutral text-xs px-2.5 py-1"
+              :class="shoppingUntil === opt.iso ? 'ring-2 ring-blue-400' : ''"
+              @click="shoppingUntil = opt.iso; shoppingUntilChanged()"
+              x-text="opt.label"
+            ></button>
+          </template>
+        </div>
       </div>
 
       <template x-if="shoppingLoading">
@@ -1312,7 +1341,7 @@
 
       <template x-if="!shoppingLoading">
         <div>
-          <p class="text-xs text-gray-500 mb-2" x-text="S.shoppingFor(shoppingDishCount, shoppingUntilLabel())"></p>
+          <p class="text-xs text-gray-500 mb-2" x-text="S.shoppingFor(shoppingDishCount, shoppingRangeLabel())"></p>
 
           <template x-if="shoppingItems.length === 0">
             <p class="text-gray-500 italic text-sm text-center py-4" x-text="S.shoppingEmpty"></p>
@@ -1592,12 +1621,14 @@
       statsTitle: 'Koch-Statistik',
       shoppingLink: 'Zutaten',
       shoppingTitle: 'Benötigte Zutaten',
-      shoppingUntil: 'Von heute bis einschließlich',
-      shoppingTomorrow: 'Morgen',
+      shoppingFrom: 'Ab',
+      shoppingUntil: 'Bis einschließlich',
+      shoppingToday: 'Heute',
+      shoppingSaturday: 'Samstag',
       shoppingSunday: 'Bis Sonntag',
       shopping7: '7 Tage',
       shopping14: '14 Tage',
-      shoppingFor: (n, until) => `${n} ${n === 1 ? 'Gericht' : 'Gerichte'} bis ${until}`,
+      shoppingFor: (n, range) => `${n} ${n === 1 ? 'Gericht' : 'Gerichte'} · ${range}`,
       shoppingEmpty: 'Für diesen Zeitraum sind keine Zutaten hinterlegt.',
       shoppingMissing: 'Ohne hinterlegte Zutaten:',
       shoppingCopy: '📋 Liste kopieren',
@@ -1753,12 +1784,14 @@
       statsTitle: 'Cooking Statistics',
       shoppingLink: 'Ingredients',
       shoppingTitle: 'Ingredients needed',
-      shoppingUntil: 'From today up to and including',
-      shoppingTomorrow: 'Tomorrow',
+      shoppingFrom: 'From',
+      shoppingUntil: 'Up to and including',
+      shoppingToday: 'Today',
+      shoppingSaturday: 'Saturday',
       shoppingSunday: 'Until Sunday',
       shopping7: '7 days',
       shopping14: '14 days',
-      shoppingFor: (n, until) => `${n} ${n === 1 ? 'dish' : 'dishes'} until ${until}`,
+      shoppingFor: (n, range) => `${n} ${n === 1 ? 'dish' : 'dishes'} · ${range}`,
       shoppingEmpty: 'No ingredients are stored for this period.',
       shoppingMissing: 'No ingredients stored for:',
       shoppingCopy: '📋 Copy list',
@@ -1963,7 +1996,9 @@
 
         // Ingredients needed
         showShopping: false,
+        shoppingFrom: '',
         shoppingUntil: '',
+        shoppingSpan: 6,          // days from start to end; kept when the start moves
         shoppingItems: [],
         shoppingDishCount: 0,
         shoppingMissing: [],
@@ -2598,6 +2633,12 @@
         activeDayImage() {
           return this.activeDay ? this.dayImage(this.activeDay) : '';
         },
+        activeDayDish() {
+          // The dish behind the open day, for its recipe; null for eating out & co.
+          const entry = this.activeDay && this.plan[this.activeDay.iso];
+          if (!entry || !['dish', 'custom'].includes(entry.type)) return null;
+          return this.dishFor(entry);
+        },
         activeDayPhotoTarget() {
           // What a photo picked in the day dialog belongs to: the dish, or the place
           const entry = this.activeDay && this.plan[this.activeDay.iso];
@@ -2829,38 +2870,72 @@
         darkTheme() {
           return document.documentElement.getAttribute('data-theme') !== 'light';
         },
-        shoppingPresets() {
-          const now = new Date();
-          const plus = n => { const d = new Date(now); d.setDate(now.getDate() + n); return toISO(d); };
-          const toSunday = (7 - now.getDay()) % 7;  // today when it is Sunday
+        isoPlus(iso, days) {
+          const d = new Date(iso + 'T12:00');
+          d.setDate(d.getDate() + days);
+          return toISO(d);
+        },
+        daysBetween(fromIso, toIso) {
+          return Math.round((new Date(toIso + 'T12:00') - new Date(fromIso + 'T12:00')) / 86400000);
+        },
+        nextSaturday() {
+          // Today when it is Saturday
+          return this.isoPlus(this.today, (6 - new Date().getDay() + 7) % 7);
+        },
+        shoppingFromPresets() {
           return [
-            { key: 'tomorrow', label: this.S.shoppingTomorrow, iso: plus(1) },
-            { key: 'sunday', label: this.S.shoppingSunday, iso: plus(toSunday) },
-            { key: 'week', label: this.S.shopping7, iso: plus(6) },
-            { key: 'fortnight', label: this.S.shopping14, iso: plus(13) },
+            { key: 'today', label: this.S.shoppingToday, iso: this.today },
+            { key: 'saturday', label: this.S.shoppingSaturday, iso: this.nextSaturday() },
           ];
         },
-        shoppingUntilLabel() {
-          if (!this.shoppingUntil) return '';
-          return new Intl.DateTimeFormat(this.lang, { weekday: 'short', day: 'numeric', month: 'short' })
-            .format(new Date(this.shoppingUntil + 'T12:00'));
+        shoppingUntilPresets() {
+          const from = this.shoppingFrom || this.today;
+          const toSunday = (7 - new Date(from + 'T12:00').getDay()) % 7;  // the start day when it is Sunday
+          return [
+            { key: 'sunday', label: this.S.shoppingSunday, iso: this.isoPlus(from, toSunday) },
+            { key: 'week', label: this.S.shopping7, iso: this.isoPlus(from, 6) },
+            { key: 'fortnight', label: this.S.shopping14, iso: this.isoPlus(from, 13) },
+          ];
+        },
+        shoppingRangeLabel() {
+          if (!this.shoppingFrom || !this.shoppingUntil) return '';
+          const fmt = new Intl.DateTimeFormat(this.lang, { weekday: 'short', day: 'numeric', month: 'short' });
+          const day = iso => fmt.format(new Date(iso + 'T12:00'));
+          return this.shoppingFrom === this.shoppingUntil
+            ? day(this.shoppingFrom)
+            : `${day(this.shoppingFrom)} – ${day(this.shoppingUntil)}`;
+        },
+        shoppingFromChanged() {
+          if (!this.shoppingFrom) this.shoppingFrom = this.nextSaturday();
+          // Moving the start keeps the length of the range
+          this.shoppingUntil = this.isoPlus(this.shoppingFrom, this.shoppingSpan);
+          this.buildShopping();
+        },
+        shoppingUntilChanged() {
+          if (!this.shoppingUntil || this.shoppingUntil < this.shoppingFrom) this.shoppingUntil = this.shoppingFrom;
+          this.shoppingSpan = this.daysBetween(this.shoppingFrom, this.shoppingUntil);
+          this.buildShopping();
         },
         async openShopping() {
           this.showShopping = true;
           this.shoppingShowText = false;
-          if (!this.shoppingUntil || this.shoppingUntil < this.today) {
-            this.shoppingUntil = this.shoppingPresets().find(p => p.key === 'week').iso;
+          // A start that has passed resets to the coming Saturday; otherwise
+          // the range chosen earlier in this session stays
+          if (!this.shoppingFrom || this.shoppingFrom < this.today) {
+            this.shoppingFrom = this.nextSaturday();
+            this.shoppingUntil = this.isoPlus(this.shoppingFrom, this.shoppingSpan);
           }
           await this.buildShopping();
         },
         async buildShopping() {
-          if (!this.shoppingUntil || this.shoppingUntil < this.today) this.shoppingUntil = this.today;
+          if (!this.shoppingFrom) this.shoppingFrom = this.nextSaturday();
+          if (!this.shoppingUntil || this.shoppingUntil < this.shoppingFrom) this.shoppingUntil = this.shoppingFrom;
           this.shoppingLoading = true;
           this.shoppingCopied = false;
           try {
             // Recipes may have changed since the panel loaded
             const [planResp] = await Promise.all([
-              fetch(`${API}/plan?from=${this.today}&to=${this.shoppingUntil}`),
+              fetch(`${API}/plan?from=${this.shoppingFrom}&to=${this.shoppingUntil}`),
               this.loadDishes(),
             ]);
             const plan = planResp.ok ? await planResp.json() : {};
